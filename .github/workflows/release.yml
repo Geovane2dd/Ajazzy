@@ -1,8 +1,9 @@
 name: Build and release
 
 # Runs on every push to main: bumps the patch version, builds ajazzyctl
-# and ajazzy-gui, packages a .deb, an .rpm, and two standalone tarballs
-# (CLI-only, GUI-only), and publishes it all as a new GitHub release.
+# and ajazzy-gui, packages .deb, .rpm, Arch, AppImage, Flatpak and two
+# standalone tarballs (CLI-only, GUI-only), and publishes it all as a new
+# GitHub release. Nothing is published unless every build succeeds.
 #
 # This is push-triggered on purpose, per project policy: every commit
 # that lands on main is a release. If that turns out to be too noisy,
@@ -17,17 +18,15 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgtk-4-dev libadwaita-1-dev gettext rpm
 
       - name: Compute next version
         id: version
@@ -42,50 +41,179 @@ jobs:
           echo "tag=$next" >> "$GITHUB_OUTPUT"
           echo "version=${next#v}" >> "$GITHUB_OUTPUT"
 
+  # .deb and tarballs
+  ubuntu:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-4-dev libadwaita-1-dev gettext
       - name: Build
         run: make
-
+      - name: Tests
+        run: |
+          make test
+          make -f Makefile -f tests/extra.mk test-extra
       - name: Package
         run: |
-          mkdir -p dist
-          packaging/build-deb.sh "${{ steps.version.outputs.version }}" dist
-          packaging/build-rpm.sh "${{ steps.version.outputs.version }}" dist
-          packaging/build-tarballs.sh "${{ steps.version.outputs.version }}" dist
+          packaging/build-deb.sh "${{ needs.version.outputs.version }}" dist
+          packaging/build-tarballs.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  fedora:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: fedora:latest
+    steps:
+      - name: Install build dependencies
+        run: dnf install -y git tar gcc make which gettext gtk4-devel libadwaita-devel rpm-build systemd-rpm-macros
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          packaging/build-rpm.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  # x86_64 only: there is no official Arch image for ARM
+  arch:
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed base-devel git gtk4 libadwaita gettext which
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c 'packaging/build-arch.sh "${{ needs.version.outputs.version }}" dist'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  appimage:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-4-dev libadwaita-1-dev gettext librsvg2-dev patchelf file adwaita-icon-theme
+      - name: Build
+        run: make
+      - name: Package
+        run: packaging/build-appimage.sh "${{ needs.version.outputs.version }}" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  flatpak:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-49
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: ajazzy-${{ needs.version.outputs.version }}-${{ matrix.arch }}.flatpak
+          manifest-path: packaging/flatpak/io.github.ajazzy.Gui.yml
+          arch: ${{ matrix.arch }}
+          upload-artifact: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: ajazzy-*.flatpak
+          if-no-files-found: error
+
+  release:
+    needs: [version, ubuntu, fedora, arch, appimage, flatpak]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Write release notes
         run: |
-          VER="${{ steps.version.outputs.version }}"
-          REPO="${{ github.repository }}"
+          VER="${{ needs.version.outputs.version }}"
           {
             echo "## Install"
             echo
-            echo "**Debian / Ubuntu:**"
-            echo '```sh'
-            echo "curl -LO https://github.com/$REPO/releases/download/v$VER/ajazzy_${VER}_amd64.deb"
-            echo "sudo apt install ./ajazzy_${VER}_amd64.deb"
-            echo '```'
+            echo "Download the file for your system (\`x86_64\`/\`amd64\` or \`aarch64\`/\`arm64\`):"
             echo
-            echo "**Fedora / RHEL:**"
-            echo '```sh'
-            echo "curl -LO https://github.com/$REPO/releases/download/v$VER/ajazzy-${VER}-1.x86_64.rpm"
-            echo "sudo dnf install ./ajazzy-${VER}-1.x86_64.rpm"
-            echo '```'
+            echo "| System | File | Install |"
+            echo "|---|---|---|"
+            echo "| Debian / Ubuntu | \`.deb\` | \`sudo apt install ./ajazzy_${VER}_*.deb\` |"
+            echo "| Fedora | \`.rpm\` | \`sudo dnf install ./ajazzy-${VER}-*.rpm\` |"
+            echo "| Arch (x86_64) | \`.pkg.tar.zst\` | \`sudo pacman -U ./ajazzy-${VER}-*.pkg.tar.zst\` |"
+            echo "| Any distro | \`.AppImage\` | \`chmod +x Ajazzy-*.AppImage && ./Ajazzy-*.AppImage\` |"
+            echo "| Flatpak | \`.flatpak\` | \`flatpak install --user ./ajazzy-${VER}-*.flatpak\` |"
+            echo "| Manual | \`.tar.gz\` | copy the binary, and \`71-ajazzy.rules\` to \`/etc/udev/rules.d/\` |"
             echo
-            echo "Both install the CLI (\`ajazzyctl\`), the GUI (\`ajazzy-gui\`), the desktop entry, and the udev rule that lets the GUI talk to the mouse without sudo -- unplug and replug the mouse (or log out/in) after installing so the new rule takes effect."
-            echo
-            echo "**Just the binary:** grab \`ajazzy-cli-${VER}-linux-x86_64.tar.gz\` or \`ajazzy-gui-${VER}-linux-x86_64.tar.gz\` below and copy the \`71-ajazzy.rules\` file inside it to \`/etc/udev/rules.d/\` yourself."
-          } > dist/RELEASE_NOTES.md
+            echo "The .deb, .rpm and Arch packages install the udev rule that gives your user access to the mouse. With AppImage, Flatpak or the tarballs, the app shows a popup with the one-time setup. The Flatpak has no tray icon or start-with-the-computer option."
+          } > RELEASE_NOTES.md
 
       - name: Tag
         run: |
-          git tag "${{ steps.version.outputs.tag }}"
-          git push origin "${{ steps.version.outputs.tag }}"
+          git tag "${{ needs.version.outputs.tag }}"
+          git push origin "${{ needs.version.outputs.tag }}"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" \
-            dist/*.deb dist/*.rpm dist/*.tar.gz \
-            --title "Ajazzy ${{ steps.version.outputs.tag }}" \
-            --notes-file dist/RELEASE_NOTES.md
+          gh release create "${{ needs.version.outputs.tag }}" \
+            dist/* \
+            --title "Ajazzy ${{ needs.version.outputs.tag }}" \
+            --notes-file RELEASE_NOTES.md

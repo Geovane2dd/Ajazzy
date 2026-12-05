@@ -124,7 +124,8 @@ static gboolean profile_from_json(const char *t, Profile *p)
         return FALSE;
     int tmp[64] = {0};
     json_get_int_array(t, "dpi", tmp, AJAZZ_DPI_STAGES);
-    for (int i = 0; i < AJAZZ_DPI_STAGES; i++) p->dpi[i] = (uint16_t)tmp[i];
+    for (int i = 0; i < AJAZZ_DPI_STAGES; i++)
+        p->dpi[i] = (tmp[i] >= 100 && tmp[i] <= 26000) ? (uint16_t)tmp[i] : AJAZZ_DEFAULT_DPI[i];
     memset(tmp, 0, sizeof(tmp));
     json_get_int_array(t, "dpi_color", tmp, AJAZZ_DPI_STAGES * 3);
     for (int i = 0; i < AJAZZ_DPI_STAGES; i++)
@@ -268,8 +269,13 @@ static void buttons_work(App *app, gpointer d)
     }
     ajazz_report_t req;
     ajazz_build_key_table_from_query(&req, &reply);
+    /* an all-zero slot means the profile never had that button (missing from
+     * the file, or saved before the table was read): keep what the mouse has,
+     * writing zeros would leave the button dead */
+    static const uint8_t unset[3] = {0};
     for (int i = 0; i < AJAZZ_KEY_SLOTS; i++)
-        memcpy(&req.payload[i * 3], j->p.buttons[i], 3);
+        if (memcmp(j->p.buttons[i], unset, 3) != 0)
+            memcpy(&req.payload[i * 3], j->p.buttons[i], 3);
     ajazz_finalize(&req);
     if (ajazz_send_and_wait_mt(app, &req, 1000) != 0)
         j->rc = -1;
@@ -558,6 +564,10 @@ static void on_save_response(AdwAlertDialog *dlg, const char *resp, gpointer use
     if (strcmp(resp, "save") != 0) return;
     const char *name = gtk_editable_get_text(GTK_EDITABLE(g_save_entry));
     if (!name || !*name) { toast(app, _("Give the profile a name.")); return; }
+    if (!app->key_table_valid || !app->dpi_cache[0]) {
+        toast(app, _("Still reading the mouse \xE2\x80\x94 wake it and try again."));
+        return;
+    }
     Profile p;
     profile_capture(app, name, &p);
     if (profile_save(&p)) {

@@ -407,6 +407,9 @@ static void on_retry_clicked(GtkButton *b, gpointer user_data)
  * the exact command, a copy button and a one-click fix. */
 static AdwStatusPage *g_offline;
 static GtkWidget *g_perm_box, *g_cmd_label, *g_fix_btn;
+static AdwDialog *g_popup;
+
+static void permission_popup(App *app, gboolean denied);
 
 static void update_offline_page(App *app)
 {
@@ -420,6 +423,7 @@ static void update_offline_page(App *app)
             "This is a one-time setup: Ajazzy installs a small udev rule that gives the logged-in user access.")
         : _("Plug in the mouse (or its 2.4G dongle) and turn it on."));
     gtk_widget_set_visible(g_perm_box, denied);
+    permission_popup(app, denied);
 }
 
 typedef struct { App *app; char *tmp; } FixCtx;
@@ -480,6 +484,63 @@ static void on_copy_cmd_clicked(GtkButton *b, gpointer user_data)
     toast(user_data, _("Command copied \xE2\x80\x94 paste it in a terminal."));
 }
 
+static void on_popup_response(AdwAlertDialog *dialog, const char *response, gpointer user_data)
+{
+    (void)dialog;
+    if (strcmp(response, "fix") == 0)
+        on_fix_clicked(NULL, user_data);
+    else if (strcmp(response, "copy") == 0)
+        on_copy_cmd_clicked(NULL, user_data);
+}
+
+static void on_popup_closed(AdwDialog *dialog, gpointer user_data)
+{
+    (void)dialog; (void)user_data;
+    g_popup = NULL;
+}
+
+/* Shown once per run, the first time the window is up and the mouse is plugged
+ * in but not accessible. The offline screen keeps the same actions afterwards. */
+static void permission_popup(App *app, gboolean denied)
+{
+    static gboolean shown;
+    if (!denied) {
+        if (g_popup)
+            adw_dialog_close(g_popup);
+        return;
+    }
+    if (shown || !gtk_widget_get_visible(GTK_WIDGET(app->win)))
+        return;
+    shown = TRUE;
+
+    gboolean sandboxed = ui_in_flatpak();
+    AdwAlertDialog *d = ADW_ALERT_DIALOG(adw_alert_dialog_new(_("Set up mouse permission"), sandboxed
+        ? _("The mouse is plugged in, but your user isn't allowed to talk to it yet. "
+            "Flatpak apps can't change this themselves: copy the command below and run it once in a terminal.")
+        : _("The mouse is plugged in, but your user isn't allowed to talk to it yet. "
+            "Fix it automatically (asks for your password), or run the command below once in a terminal.")));
+    GtkWidget *cmd = gtk_label_new(ajazz_udev_fix_command());
+    gtk_label_set_selectable(GTK_LABEL(cmd), TRUE);
+    gtk_label_set_wrap(GTK_LABEL(cmd), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(cmd), PANGO_WRAP_WORD_CHAR);
+    gtk_label_set_xalign(GTK_LABEL(cmd), 0);
+    gtk_widget_add_css_class(cmd, "monospace");
+    gtk_widget_add_css_class(cmd, "caption");
+    /* a focused selectable label shows up with everything highlighted */
+    gtk_widget_set_focusable(cmd, FALSE);
+    adw_alert_dialog_set_extra_child(d, cmd);
+    adw_alert_dialog_add_response(d, "later", _("Later"));
+    adw_alert_dialog_add_response(d, "copy", _("Copy the command"));
+    if (!sandboxed)
+        adw_alert_dialog_add_response(d, "fix", _("Fix it automatically"));
+    adw_alert_dialog_set_response_appearance(d, sandboxed ? "copy" : "fix", ADW_RESPONSE_SUGGESTED);
+    adw_alert_dialog_set_close_response(d, "later");
+    g_signal_connect(d, "response", G_CALLBACK(on_popup_response), app);
+    g_signal_connect(d, "closed", G_CALLBACK(on_popup_closed), app);
+    g_popup = ADW_DIALOG(d);
+    adw_dialog_present(g_popup, GTK_WIDGET(app->win));
+}
+
 static GtkWidget *build_offline_page(App *app)
 {
     AdwStatusPage *sp = ADW_STATUS_PAGE(adw_status_page_new());
@@ -496,6 +557,7 @@ static GtkWidget *build_offline_page(App *app)
     g_signal_connect(g_fix_btn, "clicked", G_CALLBACK(on_fix_clicked), app);
     GtkWidget *copy = ui_button_new(_("Copy the command"), "edit-copy-symbolic", "secondary");
     g_signal_connect(copy, "clicked", G_CALLBACK(on_copy_cmd_clicked), app);
+    gtk_widget_set_visible(g_fix_btn, !ui_in_flatpak());
     gtk_box_append(GTK_BOX(row), g_fix_btn);
     gtk_box_append(GTK_BOX(row), copy);
     gtk_box_append(GTK_BOX(g_perm_box), row);
@@ -813,7 +875,7 @@ static void on_activate(GtkApplication *gtk_app, gpointer user_data)
         .on_quit = on_tray_quit,
         .user_data = app,
     };
-    app->tray = ajazz_tray_new("battery-missing-symbolic", "Ajazzy", &tray_cb);
+    app->tray = ui_in_flatpak() ? NULL : ajazz_tray_new("battery-missing-symbolic", "Ajazzy", &tray_cb);
 
     const char *snap_dir = g_getenv("AJAZZY_SNAPSHOT_DIR");
     switch_to_page(app, "home");

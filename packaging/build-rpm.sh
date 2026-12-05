@@ -26,6 +26,7 @@ tar czf "$TOPDIR/SOURCES/ajazzy-$VERSION.tar.gz" -C "$SRCROOT" "ajazzy-$VERSION"
 rpmbuild \
     --define "_topdir $TOPDIR" \
     --define "_version $VERSION" \
+    --define "debug_package %{nil}" \
     --nodeps \
     -bb packaging/rpm/ajazzy.spec
 

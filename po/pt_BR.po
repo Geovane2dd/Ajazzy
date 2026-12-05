@@ -1614,3 +1614,23 @@ msgstr "Atualizar agora"
 #: gui/tray.c:122
 msgid "Quit"
 msgstr "Sair"
+
+#: gui/page_profiles.c
+msgid "Still reading the mouse — wake it and try again."
+msgstr "Ainda lendo o mouse — acorde-o e tente de novo."
+
+#: gui/page_lighting.c
+msgid "Cyan breathing"
+msgstr "Respiração ciano"
+
+msgid "Set up mouse permission"
+msgstr "Configurar permissão do mouse"
+
+msgid "The mouse is plugged in, but your user isn't allowed to talk to it yet. Flatpak apps can't change this themselves: copy the command below and run it once in a terminal."
+msgstr "O mouse está conectado, mas seu usuário ainda não tem permissão para falar com ele. Apps Flatpak não podem mudar isso sozinhos: copie o comando abaixo e execute-o uma vez em um terminal."
+
+msgid "The mouse is plugged in, but your user isn't allowed to talk to it yet. Fix it automatically (asks for your password), or run the command below once in a terminal."
+msgstr "O mouse está conectado, mas seu usuário ainda não tem permissão para falar com ele. Corrija automaticamente (pede sua senha) ou execute o comando abaixo uma vez em um terminal."
+
+msgid "Later"
+msgstr "Depois"

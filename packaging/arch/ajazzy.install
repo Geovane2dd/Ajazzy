@@ -1,0 +1,8 @@
+post_install() {
+    udevadm control --reload-rules || :
+    udevadm trigger --subsystem-match=hidraw --action=change || :
+}
+
+post_upgrade() {
+    post_install
+}

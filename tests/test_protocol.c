@@ -167,8 +167,136 @@ static void test_macro(void)
     CHECK(t.payload[7] == 0x42);
 }
 
+static uint8_t sum_of(const ajazz_report_t *r)
+{
+    unsigned s = 0;
+    for (int i = 0; i < AJAZZ_PAYLOAD_LEN; i++) s += r->payload[i];
+    return (uint8_t)s;
+}
+
+static void test_simple_builders(void)
+{
+    ajazz_report_t r;
+    ajazz_build_query(&r, AJAZZ_QUERY_POWER);
+    CHECK(r.family == 0x17 && r.mode == 0 && r.opcode == 0 && r.checksum == 0);
+
+    static const int hz[4] = {125, 250, 500, 1000};
+    for (int i = 0; i < 4; i++) {
+        ajazz_build_set_report_rate(&r, (uint8_t)i);
+        CHECK(ajazz_report_rate_hz(r.payload[0]) == hz[i]);
+    }
+    ajazz_build_set_report_rate(&r, 200); /* out of range falls back to 1000 Hz */
+    CHECK(r.payload[0] == 1);
+    CHECK(ajazz_report_rate_hz(3) == 0);
+
+    ajazz_build_set_dpi_colors(&r, AJAZZ_DEFAULT_DPI_COLOR);
+    uint8_t col[AJAZZ_DPI_STAGES][3];
+    ajazz_parse_dpi_color_table(&r, col);
+    CHECK(memcmp(col, AJAZZ_DEFAULT_DPI_COLOR, sizeof(col)) == 0);
+    CHECK(r.opcode == 0x12 && r.checksum == sum_of(&r));
+
+    const uint16_t top[AJAZZ_DPI_STAGES] = {100, 200, 12800, 25600, 26000, 26000};
+    uint16_t back[AJAZZ_DPI_STAGES];
+    ajazz_build_set_dpi_table(&r, top, 5, 6);
+    ajazz_parse_dpi_table(&r, back);
+    CHECK(memcmp(top, back, sizeof(top)) == 0);
+    CHECK(ajazz_dpi_table_active_stage(&r) == 5 && ajazz_dpi_table_count(&r) == 6);
+
+    ajazz_build_set_rgb_off(&r);
+    ajazz_light_state_t st;
+    CHECK(ajazz_parse_light(&r, &st) == 0 && st.mode == AJAZZ_LIGHT_OFF);
+    const uint8_t rgb[3] = {1, 2, 3};
+    ajazz_build_set_light_steady(&r, 200, 200, rgb); /* clamped to 4 */
+    CHECK(r.payload[1] == 0x44);
+    ajazz_report_t odd = from_hex("15 00 01 02 09");
+    CHECK(ajazz_parse_light(&odd, &st) == -1);
+    ajazz_report_t two = from_hex("15 00 01 18 02 42 02 01 01 01 02 02 02 09 09 09");
+    CHECK(ajazz_parse_light(&two, &st) == 0 && st.palette[6][0] == 2); /* repeats the last colour */
+
+    ajazz_build_factory_reset(&r);
+    CHECK(r.family == 0x0f && r.opcode == 0x01 && r.payload[0] == 0xff && r.checksum == 0xff);
+
+    ajazz_report_t pw = from_hex("17 00 01 05 1e 02 00 08");
+    ajazz_build_power_from_query(&r, &pw);
+    ajazz_power_set_sleep_seconds(&r, 65535);
+    CHECK(r.payload[0] == 0xff && r.checksum == sum_of(&r));
+    ajazz_power_set_light_idle_off(&r, 7);
+    CHECK(r.payload[2] == 1);
+
+    CHECK(strncmp(ajazz_battery_label(100), "Full", 4) == 0);
+    CHECK(strncmp(ajazz_battery_label(74), "Good", 4) == 0);
+    CHECK(strncmp(ajazz_battery_label(25), "Medium", 6) == 0);
+    CHECK(strncmp(ajazz_battery_label(0), "Low", 3) == 0);
+}
+
+static void test_key_encodings(void)
+{
+    ajazz_report_t t, before;
+    ajazz_build_reset_keys(&t);
+    for (int slot = 0; slot < AJAZZ_KEY_SLOTS; slot++) {
+        before = t;
+        ajazz_key_slot_reset_default(&t, slot);
+        CHECK(memcmp(&t, &before, sizeof(t)) == 0); /* factory table == per-slot defaults */
+    }
+
+    ajazz_key_slot_set_consumer(&t, 1, AJAZZ_USAGE_AC_HOME);
+    CHECK(t.payload[3] == 0x80 && t.payload[4] == 0x23 && t.payload[5] == 0x02);
+    ajazz_key_slot_set_keyboard(&t, 2, AJAZZ_MOD_LCTRL, 0x06);
+    CHECK(t.payload[6] == 0x70 && t.payload[7] == 1 && t.payload[8] == 6);
+    ajazz_key_slot_set_fire(&t, 3, 5, 1);
+    CHECK(t.payload[9] == 0x30 && t.payload[10] == 5 && t.payload[11] == 1);
+    CHECK(t.checksum == sum_of(&t));
+
+    before = t; /* bad slots and unknown functions must not touch the table */
+    ajazz_key_slot_set_consumer(&t, -1, 1);
+    ajazz_key_slot_set_keyboard(&t, AJAZZ_KEY_SLOTS, 1, 1);
+    ajazz_key_slot_set_fire(&t, 99, 1, 1);
+    ajazz_key_slot_set_macro(&t, -3, AJAZZ_MACRO_ONCE, 0);
+    ajazz_key_slot_reset_default(&t, 9);
+    ajazz_key_slot_set_function(&t, 1, (ajazz_button_fn_t)0);
+    ajazz_key_slot_set_system(&t, 1, (ajazz_system_fn_t)0);
+    CHECK(memcmp(&t, &before, sizeof(t)) == 0);
+
+    ajazz_report_t q = t, set;
+    q.family = AJAZZ_QUERY_KEY_TABLE;
+    ajazz_build_key_table_from_query(&set, &q);
+    CHECK(set.family == 0x09 && set.mode == 1 && set.opcode == 0x0f);
+    CHECK(memcmp(set.payload, t.payload, AJAZZ_PAYLOAD_LEN) == 0);
+}
+
+static void test_macro_limits(void)
+{
+    static ajazz_macro_step_t s[AJAZZ_MACRO_MAX_CHUNKED_STEPS + 1];
+    for (int i = 0; i <= AJAZZ_MACRO_MAX_CHUNKED_STEPS; i++)
+        s[i] = (ajazz_macro_step_t){AJAZZ_MACRO_KEY_DOWN, (uint16_t)(1000 + i), (uint8_t)i};
+    ajazz_report_t out[AJAZZ_MACRO_MAX_CHUNKS + 1];
+
+    CHECK(ajazz_build_macro_content_chunked(out, 16, 0, s, AJAZZ_MACRO_MAX_STEPS) == 1);
+    CHECK(ajazz_build_macro_content_chunked(out, 16, 0, s, AJAZZ_MACRO_MAX_STEPS + 1) == 2);
+    CHECK(ajazz_build_macro_content_chunked(out, 1, 0, s, AJAZZ_MACRO_MAX_STEPS + 1) == -1);
+    CHECK(ajazz_build_macro_content_chunked(out, 0, 0, s, 1) == -1);
+    CHECK(ajazz_build_macro_content_chunked(out, 16, 0, s, AJAZZ_MACRO_MAX_CHUNKED_STEPS + 1) == -1);
+
+    int n = ajazz_build_macro_content_chunked(out, 16, 4, s, AJAZZ_MACRO_MAX_CHUNKED_STEPS);
+    CHECK(n == AJAZZ_MACRO_MAX_CHUNKS);
+    uint8_t stream[AJAZZ_MACRO_MAX_CHUNKS * AJAZZ_PAYLOAD_LEN];
+    int len = 0;
+    for (int i = 0; i < n; i++) {
+        CHECK(out[i].mode == ((i << 4) | n) && out[i].checksum == sum_of(&out[i]));
+        memcpy(stream + len, out[i].payload, out[i].opcode);
+        len += out[i].opcode;
+    }
+    CHECK(len == 1 + AJAZZ_MACRO_MAX_CHUNKED_STEPS * 4 && stream[0] == 4);
+    const uint8_t *last = stream + len - 4;
+    int d = last[1] | (last[2] << 8);
+    CHECK(d == 1000 + AJAZZ_MACRO_MAX_CHUNKED_STEPS - 1 && last[3] == AJAZZ_MACRO_MAX_CHUNKED_STEPS - 1);
+}
+
 int main(void)
 {
+    test_simple_builders();
+    test_key_encodings();
+    test_macro_limits();
     test_checksum();
     test_dpi();
     test_light();

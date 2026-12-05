@@ -1,0 +1,26 @@
+app-id: io.github.ajazzy.Gui
+runtime: org.gnome.Platform
+runtime-version: '49'
+sdk: org.gnome.Sdk
+command: ajazzy-gui
+# a single-file bundle does not carry the split .Locale extension
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # /dev/hidraw* has no narrower permission
+  - --device=all
+modules:
+  - name: ajazzy
+    buildsystem: simple
+    build-commands:
+      - make clean
+      - make
+      # staged first: `make install` also writes the udev rule under /etc,
+      # which has to be installed on the host, not inside the sandbox
+      - make install PREFIX=/app DESTDIR="$PWD/stage"
+      - cp -a stage/app/. /app/
+    sources:
+      - type: dir
+        path: ../..

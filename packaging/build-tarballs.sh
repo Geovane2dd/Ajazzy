@@ -10,6 +10,7 @@ set -euo pipefail
 VERSION="${1:?usage: build-tarballs.sh <version> [output-dir]}"
 OUT="${2:-dist}"
 mkdir -p "$OUT"
+ARCH="$(uname -m)"
 
 CLI_STAGE="$(mktemp -d)"
 trap 'rm -rf "$CLI_STAGE"' EXIT
@@ -18,7 +19,7 @@ mkdir -p "$CLI_STAGE/$CLI_NAME"
 install -m755 ajazzyctl "$CLI_STAGE/$CLI_NAME/"
 install -m644 udev/71-ajazzy.rules "$CLI_STAGE/$CLI_NAME/"
 install -m644 README.md "$CLI_STAGE/$CLI_NAME/"
-tar czf "$OUT/$CLI_NAME-linux-x86_64.tar.gz" -C "$CLI_STAGE" "$CLI_NAME"
+tar czf "$OUT/$CLI_NAME-linux-$ARCH.tar.gz" -C "$CLI_STAGE" "$CLI_NAME"
 
 if [ -f ajazzy-gui ]; then
     GUI_STAGE="$(mktemp -d)"
@@ -32,7 +33,7 @@ if [ -f ajazzy-gui ]; then
         "$GUI_STAGE/$GUI_NAME/locale/pt_BR/LC_MESSAGES/"
     install -m644 udev/71-ajazzy.rules "$GUI_STAGE/$GUI_NAME/"
     install -m644 README.md "$GUI_STAGE/$GUI_NAME/"
-    tar czf "$OUT/$GUI_NAME-linux-x86_64.tar.gz" -C "$GUI_STAGE" "$GUI_NAME"
+    tar czf "$OUT/$GUI_NAME-linux-$ARCH.tar.gz" -C "$GUI_STAGE" "$GUI_NAME"
     rm -rf "$GUI_STAGE"
 fi
 

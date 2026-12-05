@@ -95,4 +95,7 @@ GtkWidget *ui_color_dot_new(const uint8_t rgb[3], int size);
 /* CSS-class toggle that is a no-op when already in the requested state. */
 void ui_set_class(GtkWidget *w, const char *css_class, gboolean on);
 
+/* running inside a flatpak sandbox: no pkexec, tray or autostart */
+gboolean ui_in_flatpak(void);
+
 #endif

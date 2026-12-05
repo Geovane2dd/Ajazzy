@@ -9,6 +9,11 @@
 #define IMAGEDIR "gui/images"
 #endif
 
+gboolean ui_in_flatpak(void)
+{
+    return g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS);
+}
+
 void ui_set_class(GtkWidget *w, const char *css_class, gboolean on)
 {
     if (!w)

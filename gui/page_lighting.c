@@ -55,6 +55,7 @@ typedef struct {
     GtkWidget *steady_btn;
     GtkWidget *pal_btn[LIGHT_PALETTE_MAX];
     AdwSpinRow *pal_count;
+    GtkWidget *multi_btn;
     GtkWidget *transition_row;
     GtkWidget *presets_box;
     UiDebounce *apply_deb;
@@ -305,6 +306,8 @@ static void update_visibility(App *app)
     gtk_widget_set_visible(L.speed_row, fx != LFX_OFF && fx != LFX_STEADY);
     gtk_widget_set_visible(L.steady_row, hw_colour);
     gtk_widget_set_visible(L.palette_row, palette);
+    gtk_widget_set_visible(GTK_WIDGET(L.pal_count), palette);
+    gtk_widget_set_visible(L.multi_btn, palette);
     gtk_widget_set_visible(L.transition_row, fx == LFX_SOFT_FADE);
     gtk_widget_set_visible(L.soft_note, FX[fx].software);
     int n = app->light.palette_n;
@@ -522,11 +525,33 @@ static void draw_preview(GtkDrawingArea *area, cairo_t *cr, int w, int h, gpoint
 
 static gboolean preview_tick(GtkWidget *w, GdkFrameClock *clock, gpointer user_data)
 {
-    (void)clock; (void)user_data;
+    (void)user_data;
+    /* these small previews look the same at ~30 fps, for half the drawing */
+    static gint64 last_us;
+    gint64 now = gdk_frame_clock_get_frame_time(clock);
+    if (now - last_us < 30000)
+        return G_SOURCE_CONTINUE;
+    last_us = now;
     for (int i = 0; i < LFX_COUNT; i++)
         gtk_widget_queue_draw(L.fx_prev[i]);
     (void)w;
     return G_SOURCE_CONTINUE;
+}
+
+static void on_gallery_map(GtkWidget *w, gpointer user_data)
+{
+    (void)user_data;
+    if (!L.tick_id)
+        L.tick_id = gtk_widget_add_tick_callback(w, preview_tick, NULL, NULL);
+}
+
+static void on_gallery_unmap(GtkWidget *w, gpointer user_data)
+{
+    (void)user_data;
+    if (L.tick_id) {
+        gtk_widget_remove_tick_callback(w, L.tick_id);
+        L.tick_id = 0;
+    }
 }
 
 /* ---------------- presets ---------------- */
@@ -859,7 +884,10 @@ GtkWidget *build_lighting_page(App *app)
     }
     gtk_box_append(GTK_BOX(cb), ui_card_pad(flow));
     gtk_box_append(GTK_BOX(body), card);
-    L.tick_id = gtk_widget_add_tick_callback(flow, preview_tick, NULL, NULL);
+    /* animate only while the gallery is on screen: a tick callback keeps the
+     * frame clock running even when another page is showing */
+    g_signal_connect(flow, "map", G_CALLBACK(on_gallery_map), NULL);
+    g_signal_connect(flow, "unmap", G_CALLBACK(on_gallery_unmap), NULL);
 
     /* ---- settings for the chosen effect ---- */
     card = ui_card_new(_("Settings"), NULL, &cb);
@@ -921,6 +949,7 @@ GtkWidget *build_lighting_page(App *app)
     gtk_widget_set_margin_start(mc, 6); gtk_widget_set_margin_bottom(mc, 8);
     g_signal_connect(mc, "clicked", G_CALLBACK(on_multicolour), app);
     gtk_box_append(GTK_BOX(cb), mc);
+    L.multi_btn = mc;
     gtk_box_append(GTK_BOX(body), card);
 
     /* ---- presets ---- */

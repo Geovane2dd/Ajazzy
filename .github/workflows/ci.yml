@@ -30,3 +30,6 @@ jobs:
 
       - name: Protocol tests
         run: make test
+
+      - name: Extra tests (registry, GUI helpers, CLI arguments)
+        run: make -f Makefile -f tests/extra.mk test-extra

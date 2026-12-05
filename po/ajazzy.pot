@@ -1647,3 +1647,23 @@ msgstr ""
 #: gui/tray.c:122
 msgid "Quit"
 msgstr ""
+
+#: gui/page_profiles.c
+msgid "Still reading the mouse — wake it and try again."
+msgstr ""
+
+#: gui/page_lighting.c
+msgid "Cyan breathing"
+msgstr ""
+
+msgid "Set up mouse permission"
+msgstr ""
+
+msgid "The mouse is plugged in, but your user isn't allowed to talk to it yet. Flatpak apps can't change this themselves: copy the command below and run it once in a terminal."
+msgstr ""
+
+msgid "The mouse is plugged in, but your user isn't allowed to talk to it yet. Fix it automatically (asks for your password), or run the command below once in a terminal."
+msgstr ""
+
+msgid "Later"
+msgstr ""

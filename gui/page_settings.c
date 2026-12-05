@@ -75,6 +75,10 @@ static gboolean set_autostart(gboolean enabled)
     ssize_t n = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
     const char *exec = "ajazzy-gui";
     if (n > 0) { exe_path[n] = '\0'; exec = exe_path; }
+    /* inside an AppImage the running binary lives in a temporary mount */
+    const char *appimage = g_getenv("APPIMAGE");
+    if (appimage && *appimage)
+        exec = appimage;
 
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0755);
@@ -302,6 +306,8 @@ GtkWidget *build_settings_page(App *app)
         adw_action_row_set_subtitle(ADW_ACTION_ROW(row), sw[i].sub);
         adw_switch_row_set_active(ADW_SWITCH_ROW(row), sw[i].value);
         g_signal_connect(row, "notify::active", sw[i].cb, app);
+        /* the first three need autostart or the tray, which the flatpak lacks */
+        gtk_widget_set_visible(row, i == 3 || !ui_in_flatpak());
         gtk_list_box_append(GTK_LIST_BOX(list), row);
     }
     gtk_box_append(GTK_BOX(card_body), list);

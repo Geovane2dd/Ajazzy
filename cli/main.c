@@ -7,6 +7,16 @@
 #include "../protocol/transport.h"
 #include "../devices/device.h"
 
+/* set by anything that fails after the command has started, so scripts get a
+ * non-zero exit status */
+static int exit_status;
+
+static void fail(const char *msg)
+{
+    fprintf(stderr, "%s\n", msg);
+    exit_status = 1;
+}
+
 static void print_usage(const char *prog)
 {
     fprintf(stderr,
@@ -119,7 +129,7 @@ static int cmd_info(void)
         printf("raw payload: ");
         hexdump(reply.payload, AJAZZ_PAYLOAD_LEN);
     } else {
-        printf("Could not read device info.\n");
+        fail("Could not read device info.");
     }
 
     if (dev.confirmed == 0) {
@@ -158,7 +168,7 @@ static int cmd_battery(void)
         if ((dev.confirmed & AJAZZ_CAP_BATTERY) && dev.charging)
             printf("Charging (connected over USB).\n");
     } else {
-        printf("Could not read battery level.\n");
+        fail("Could not read battery level.");
     }
 
     ajazz_close(&dev);
@@ -177,7 +187,7 @@ static int cmd_dpi_list(void)
         for (int i = 0; i < AJAZZ_DPI_STAGES; i++)
             printf("  Stage %d: %u DPI\n", i + 1, dpi[i]);
     } else {
-        printf("Could not read the DPI table.\n");
+        fail("Could not read the DPI table.");
     }
 
     ajazz_close(&dev);
@@ -198,11 +208,12 @@ static int cmd_dpi_set(int stage, int value)
     uint16_t dpi[AJAZZ_DPI_STAGES];
 
     if (ajazz_query(&dev, AJAZZ_QUERY_DPI_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current DPI table.\n");
+        fail("Could not read the current DPI table.");
         ajazz_close(&dev);
         return 1;
     }
     ajazz_parse_dpi_table(&reply, dpi);
+    value -= value % 100; /* the mouse stores dpi/100; report what is really set */
     dpi[stage - 1] = (uint16_t)value;
 
     ajazz_report_t req;
@@ -211,7 +222,7 @@ static int cmd_dpi_set(int stage, int value)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Stage %d set to %d DPI.\n", stage, value);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -231,7 +242,7 @@ static int cmd_dpi_active(int stage)
      * new stage baked into payload[0] -- see ajazz_build_set_dpi_table(). */
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_DPI_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current DPI table.\n");
+        fail("Could not read the current DPI table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -244,7 +255,7 @@ static int cmd_dpi_active(int stage)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Active DPI stage set to %d.\n", stage);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -265,7 +276,7 @@ static int cmd_dpi_reset(void)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("DPI reset to factory defaults (400/800/1200/1600/2400/3200).\n");
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -283,7 +294,7 @@ static int cmd_dpicolor_list(void)
         for (int i = 0; i < AJAZZ_DPI_STAGES; i++)
             printf("  Stage %d: #%02X%02X%02X\n", i + 1, colors[i][0], colors[i][1], colors[i][2]);
     } else {
-        printf("Could not read the DPI colour table.\n");
+        fail("Could not read the DPI colour table.");
     }
 
     ajazz_close(&dev);
@@ -303,7 +314,7 @@ static int cmd_dpicolor_reset(void)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("DPI colours reset to factory defaults.\n");
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -327,7 +338,7 @@ static int cmd_dpicolor_set(int stage, const char *hexcolor)
     ajazz_report_t reply;
     uint8_t colors[AJAZZ_DPI_STAGES][3];
     if (ajazz_query(&dev, AJAZZ_QUERY_DPI_COLOR_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current DPI colour table.\n");
+        fail("Could not read the current DPI colour table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -342,7 +353,7 @@ static int cmd_dpicolor_set(int stage, const char *hexcolor)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Stage %d colour set to #%06X.\n", stage, rgb);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -361,7 +372,7 @@ static int cmd_rate_get(void)
         else
             printf("Report rate: unrecognized raw value 0x%02x\n", reply.payload[0]);
     } else {
-        printf("Could not read the report rate.\n");
+        fail("Could not read the report rate.");
     }
 
     ajazz_close(&dev);
@@ -390,7 +401,7 @@ static int cmd_rate_set(int hz)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Report rate set to %d Hz.\n", hz);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -405,7 +416,7 @@ static int sensor_modify(const char *what, int (*edit)(ajazz_sensor_t *, int), i
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_SENSOR_PERF, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current sensor settings.\n");
+        fail("Could not read the current sensor settings.");
         ajazz_close(&dev);
         return 1;
     }
@@ -422,7 +433,7 @@ static int sensor_modify(const char *what, int (*edit)(ajazz_sensor_t *, int), i
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("%s set to %d.\n", what, value);
     else {
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
         rc = 1;
     }
     ajazz_close(&dev);
@@ -440,7 +451,7 @@ static int cmd_sensor_get(void)
     if (open_device(&dev, AJAZZ_CAP_SENSOR, "sensor settings") != 0) return 1;
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_SENSOR_PERF, &reply, 1000) != 0) {
-        printf("Could not read the sensor settings.\n");
+        fail("Could not read the sensor settings.");
         ajazz_close(&dev);
         return 1;
     }
@@ -463,7 +474,7 @@ static int power_modify(const char *what, int value, void (*apply)(ajazz_report_
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_POWER, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current power settings.\n");
+        fail("Could not read the current power settings.");
         ajazz_close(&dev);
         return 1;
     }
@@ -474,7 +485,7 @@ static int power_modify(const char *what, int value, void (*apply)(ajazz_report_
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("%s set to %d.\n", what, value);
     else {
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
         rc = 1;
     }
     ajazz_close(&dev);
@@ -493,7 +504,7 @@ static int cmd_power_get(void)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_POWER, &reply, 1000) != 0) {
-        printf("Could not read the power settings.\n");
+        fail("Could not read the power settings.");
         ajazz_close(&dev);
         return 1;
     }
@@ -510,7 +521,7 @@ static int cmd_power_get(void)
 static int parse_rgb(const char *s, uint8_t out[3])
 {
     if (*s == '#') s++;
-    if (strlen(s) != 6) return -1;
+    if (strlen(s) != 6 || strspn(s, "0123456789abcdefABCDEF") != 6) return -1;
     unsigned v;
     if (sscanf(s, "%x", &v) != 1) return -1;
     out[0] = (uint8_t)(v >> 16);
@@ -527,7 +538,7 @@ static int rgb_send(const ajazz_report_t *req, const char *label)
     if (ajazz_send_and_wait(&dev, req, 1000) == 0)
         printf("%s\n", label);
     else {
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
         rc = 1;
     }
     ajazz_close(&dev);
@@ -602,7 +613,7 @@ static int cmd_rgb_get(void)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_LED_MODE, &reply, 1000) != 0) {
-        printf("Could not read the lighting state.\n");
+        fail("Could not read the lighting state.");
         ajazz_close(&dev);
         return 1;
     }
@@ -659,7 +670,7 @@ static int cmd_factory_reset(int assume_yes)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Factory reset sent.\n");
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -679,7 +690,7 @@ static int cmd_keys_reset(void)
                "that's just because it reads from its own local database instead of\n"
                "the mouse -- the reset really did happen on the hardware.\n");
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -725,7 +736,7 @@ static int lookup_usage(const char *s, uint16_t *out)
     }
     char *end;
     long v = strtol(s, &end, 0);
-    if (*end == '\0' && v >= 0 && v <= 0xFFFF) {
+    if (end != s && *end == '\0' && v >= 0 && v <= 0xFFFF) {
         *out = (uint16_t)v;
         return 0;
     }
@@ -743,7 +754,7 @@ static int lookup_keycode(const char *s, uint8_t *out)
     }
     char *end;
     long v = strtol(s, &end, 0);
-    if (*end == '\0' && v >= 0 && v <= 0xFF) {
+    if (end != s && *end == '\0' && v >= 0 && v <= 0xFF) {
         *out = (uint8_t)v;
         return 0;
     }
@@ -780,7 +791,7 @@ static int cmd_keys_set_key(int slot_1based, const char *key, int argc, char **a
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_KEY_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current button table.\n");
+        fail("Could not read the current button table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -792,7 +803,7 @@ static int cmd_keys_set_key(int slot_1based, const char *key, int argc, char **a
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Button %d remapped to key 0x%02x (mods 0x%02x).\n", slot_1based, keycode, mods);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -818,7 +829,7 @@ static int cmd_keys_set_fire(int slot_1based, int interval, int number)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_KEY_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current button table.\n");
+        fail("Could not read the current button table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -830,7 +841,7 @@ static int cmd_keys_set_fire(int slot_1based, int interval, int number)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Button %d set to rapid-fire (interval=%d number=%d).\n", slot_1based, interval, number);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -855,7 +866,7 @@ static int cmd_keys_set(int slot_1based, const char *function)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_KEY_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current button table.\n");
+        fail("Could not read the current button table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -867,7 +878,7 @@ static int cmd_keys_set(int slot_1based, const char *function)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Button %d remapped (code 0x%04x).\n", slot_1based, usage);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -885,7 +896,7 @@ static int cmd_keys_reset_slot(int slot_1based)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_KEY_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current button table.\n");
+        fail("Could not read the current button table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -897,7 +908,7 @@ static int cmd_keys_reset_slot(int slot_1based)
     if (ajazz_send_and_wait(&dev, &req, 1000) == 0)
         printf("Button %d reset to default.\n", slot_1based);
     else
-        fprintf(stderr, "No confirmation from the device.\n");
+        fail("No confirmation from the device.");
 
     ajazz_close(&dev);
     return 0;
@@ -990,7 +1001,7 @@ static int cmd_macro_set(int slot_1based, int delay_ms, int argc, char **argv)
 
     ajazz_report_t reply;
     if (ajazz_query(&dev, AJAZZ_QUERY_KEY_TABLE, &reply, 1000) != 0) {
-        fprintf(stderr, "Could not read the current button table.\n");
+        fail("Could not read the current button table.");
         ajazz_close(&dev);
         return 1;
     }
@@ -1003,7 +1014,7 @@ static int cmd_macro_set(int slot_1based, int delay_ms, int argc, char **argv)
         printf("Button %d now plays a %d-action macro (%dms delay between steps).\n",
                slot_1based, argc, delay_ms);
     else
-        fprintf(stderr, "No confirmation assigning the macro to the button.\n");
+        fail("No confirmation assigning the macro to the button.");
 
     ajazz_close(&dev);
     return 0;
@@ -1027,7 +1038,7 @@ static int cmd_watch(void)
 
 static int cmd_raw(const char *hex)
 {
-    if (strlen(hex) != AJAZZ_REPORT_LEN * 2) {
+    if (strlen(hex) != AJAZZ_REPORT_LEN * 2 || strspn(hex, "0123456789abcdefABCDEF") != AJAZZ_REPORT_LEN * 2) {
         fprintf(stderr, "Expected exactly %d bytes of hex (%d characters).\n",
                 AJAZZ_REPORT_LEN, AJAZZ_REPORT_LEN * 2);
         return 1;
@@ -1065,7 +1076,7 @@ static int cmd_raw(const char *hex)
     return 0;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
     if (argc < 2) {
         print_usage(argv[0]);
@@ -1153,4 +1164,10 @@ int main(int argc, char **argv)
 
     print_usage(argv[0]);
     return 1;
+}
+
+int main(int argc, char **argv)
+{
+    int rc = run(argc, argv);
+    return rc ? rc : exit_status;
 }

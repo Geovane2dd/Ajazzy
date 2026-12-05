@@ -72,6 +72,8 @@ static char *file_for(const char *name)
     char *safe = g_strdup(name);
     for (char *p = safe; *p; p++)
         if (*p == '/' || *p == '\\') *p = '_';
+    /* "_..." is skipped when the library is loaded (reserved for _slots.json) */
+    if (safe[0] == '_') safe[0] = '-';
     char *fn = g_strdup_printf("%s.json", safe);
     char *path = g_build_filename(dir, fn, NULL);
     g_free(dir); g_free(safe); g_free(fn);
@@ -107,6 +109,7 @@ static gboolean macro_from_json(const char *t, AppMacro *m)
     m->loop_mode = json_get_int(t, "loop_mode", 0);
     m->loop_count = json_get_int(t, "loop_count", 1);
     if (m->loop_mode < 0 || m->loop_mode > 3) m->loop_mode = 0;
+    m->loop_count = CLAMP(m->loop_count, 1, 255);
     int n = json_get_int(t, "steps", 0);
     if (n < 0) n = 0;
     if (n > MAX_STEPS) n = MAX_STEPS;

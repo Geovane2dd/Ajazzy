@@ -731,7 +731,8 @@ static GtkWidget *fn_grid(App *app, int cat)
     gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(flow), GTK_SELECTION_NONE);
     gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(flow), TRUE);
     gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(flow), 2);
-    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(flow), 3);
+    /* three columns overflow the window in English at the default size */
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(flow), 2);
     gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(flow), 8);
     gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(flow), 8);
     for (size_t i = 0; i < N_FUNCS; i++) {
