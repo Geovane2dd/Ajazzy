@@ -221,25 +221,38 @@ jobs:
   # Uploads the new sources to the openSUSE Build Service, which then rebuilds
   # openSUSE, Debian, Ubuntu and Arch. Runs after the release, so the tag (and
   # with it the version number) already exists. Skipped without the secrets.
+  #
+  # Security: the secrets belong to the "obs" environment (limit it to main in
+  # the repository settings), and only the last step gets them. The scripts of
+  # the repository run before that, without them.
   obs:
     needs: [version, release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    env:
-      OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
-      OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+    environment: obs
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-        if: env.OBS_PASSWORD != ''
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Upload to the openSUSE Build Service
-        if: env.OBS_PASSWORD != ''
+      - name: Build the source files
         run: |
           sudo apt-get update
           sudo apt-get install -y osc dpkg-dev
-          git fetch --tags --force
           packaging/build-obs.sh "$RUNNER_TEMP/obs"
+
+      - name: Upload to the openSUSE Build Service
+        env:
+          OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          if [ -z "$OBS_PASSWORD" ]; then
+            echo "OBS_PASSWORD is not set, nothing to upload"
+            exit 0
+          fi
 
           umask 077
           cat > "$RUNNER_TEMP/oscrc" <<CONF
@@ -260,3 +273,4 @@ jobs:
           cp "$RUNNER_TEMP"/obs/* .
           osc addremove
           osc commit -m "Release ${{ needs.version.outputs.tag }}"
+          rm -f "$OSC_CONFIG"
