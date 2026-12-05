@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Debian source package (.dsc + .tar.xz) of the committed tree, to
-# upload to the openSUSE Build Service. Needs dpkg-source (package dpkg-dev).
+# Builds the files to upload to the openSUSE Build Service from the committed
+# tree: .dsc (Debian, Ubuntu), ajazzy.spec (openSUSE), PKGBUILD (Arch) and the
+# source tarball they share. Needs dpkg-source (package dpkg-dev).
 # The version comes from the newest v* tag.
 #
 #   packaging/build-obs.sh [output-dir]
@@ -34,4 +35,8 @@ LOG
 rm -rf "$OUT"
 mkdir -p "$OUT"
 (cd "$OUT" && dpkg-source -b "$SRC" >/dev/null)
+SHA="$(sha256sum "$OUT/ajazzy_$VERSION.tar.xz" | cut -d' ' -f1)"
+sed "s/@VERSION@/$VERSION/" packaging/obs/ajazzy.spec > "$OUT/ajazzy.spec"
+sed "s/@VERSION@/$VERSION/; s/@SHA256@/$SHA/" packaging/obs/PKGBUILD > "$OUT/PKGBUILD"
+cp packaging/arch/ajazzy.install "$OUT/"
 ls "$OUT"

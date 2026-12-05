@@ -1,0 +1,31 @@
+# Arch recipe for the openSUSE Build Service; packaging/build-obs.sh fills it in.
+pkgname=ajazzy
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Configure AJAZZ gaming mice on Linux"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Geovane2dd/Ajazzy"
+license=('GPL-3.0-only')
+depends=('gtk4' 'libadwaita')
+makedepends=('gcc' 'make' 'gettext' 'pkgconf' 'which')
+options=('!debug')
+install=ajazzy.install
+source=("ajazzy_$pkgver.tar.xz")
+sha256sums=('@SHA256@')
+
+build() {
+    cd "ajazzy-$pkgver"
+    make
+}
+
+package() {
+    cd "ajazzy-$pkgver"
+    install -Dm755 ajazzyctl "$pkgdir/usr/bin/ajazzyctl"
+    install -Dm755 ajazzy-gui "$pkgdir/usr/bin/ajazzy-gui"
+    install -Dm644 gui/io.github.geovane2dd.Ajazzy.desktop "$pkgdir/usr/share/applications/io.github.geovane2dd.Ajazzy.desktop"
+    install -Dm644 gui/icons/io.github.geovane2dd.Ajazzy.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.geovane2dd.Ajazzy.svg"
+    install -d "$pkgdir/usr/share/ajazzy/images"
+    install -m644 gui/images/*.png "$pkgdir/usr/share/ajazzy/images/"
+    install -Dm644 locale/pt_BR/LC_MESSAGES/ajazzy.mo "$pkgdir/usr/share/locale/pt_BR/LC_MESSAGES/ajazzy.mo"
+    install -Dm644 udev/71-ajazzy.rules "$pkgdir/usr/lib/udev/rules.d/71-ajazzy.rules"
+}
