@@ -10,7 +10,57 @@ It was built and tested against an **AJ179 V2 MAX** (dongle `249A:5C2F`, dev_id 
 
 ## Installing
 
-Every push to `main` builds and publishes a [release](https://github.com/Geovane2dd/Ajazzy/releases) automatically (see `.github/workflows/release.yml`) — a `.deb`, an `.rpm`, and two standalone tarballs (CLI-only, GUI-only), each with the install command spelled out in that release's notes. To build from source instead, see [Building](#building) below.
+**Use the package repository for your distribution** (recommended): the app is then updated together with the rest of your system.
+
+### Fedora
+
+43 and newer · x86_64, aarch64
+
+```sh
+sudo dnf copr enable geovane2dd/ajazzy
+sudo dnf install ajazzy
+```
+
+### Debian and Ubuntu
+
+Debian 13, Ubuntu 24.04, 26.04, 26.10 · x86_64
+
+```sh
+REPO=Debian_13   # or xUbuntu_24.04, xUbuntu_26.04, xUbuntu_26.10
+URL=https://download.opensuse.org/repositories/home:/geovane2dd/$REPO
+curl -fsSL $URL/Release.key | gpg --dearmor | sudo tee /usr/share/keyrings/ajazzy.gpg > /dev/null
+echo "deb [signed-by=/usr/share/keyrings/ajazzy.gpg] $URL/ /" | sudo tee /etc/apt/sources.list.d/ajazzy.list
+sudo apt update && sudo apt install ajazzy
+```
+
+### openSUSE
+
+Tumbleweed, Slowroll, Leap 16 · x86_64
+
+```sh
+REPO=openSUSE_Tumbleweed   # or openSUSE_Slowroll, 16.0, 16.1
+sudo zypper addrepo https://download.opensuse.org/repositories/home:/geovane2dd/$REPO/home:geovane2dd.repo
+sudo zypper refresh && sudo zypper install ajazzy
+```
+
+### Arch
+
+x86_64
+
+```sh
+curl -fsSL https://download.opensuse.org/repositories/home:/geovane2dd/Arch/x86_64/home_geovane2dd_Arch.key -o ajazzy.key
+gpg --show-keys ajazzy.key   # B126 A218 4AB3 1CE4 89FB  0643 E4C9 3177 DFE5 852D
+sudo pacman-key --add ajazzy.key
+sudo pacman-key --lsign-key B126A2184AB31CE489FB0643E4C93177DFE5852D
+printf '\n[home_geovane2dd_Arch]\nServer = https://download.opensuse.org/repositories/home:/geovane2dd/Arch/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu home_geovane2dd_Arch/ajazzy
+```
+
+The repositories are hosted on [Fedora COPR](https://copr.fedorainfracloud.org/coprs/geovane2dd/ajazzy/) and the [openSUSE Build Service](https://software.opensuse.org/download.html?project=home%3Ageovane2dd&package=ajazzy).
+
+### Other ways
+
+Each [release](https://github.com/Geovane2dd/Ajazzy/releases) also has a `.deb`, an `.rpm`, an Arch package, an AppImage, a Flatpak and two standalone tarballs (CLI-only, GUI-only), with the install command in its notes. These do not update by themselves. To build from source, see [Building](#building) below.
 
 ## What works
 

@@ -1,6 +1,6 @@
 name: Build and release
 
-# Runs on every push to main: bumps the patch version, builds ajazzyctl
+# Runs on every push to main (except changes to .md files only): bumps the patch version, builds ajazzyctl
 # and ajazzy-gui, packages .deb, .rpm, Arch, AppImage, Flatpak and two
 # standalone tarballs (CLI-only, GUI-only), and publishes it all as a new
 # GitHub release. Nothing is published unless every build succeeds.
@@ -13,6 +13,7 @@ name: Build and release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
 
 permissions:
   contents: write
@@ -189,6 +190,8 @@ jobs:
           VER="${{ needs.version.outputs.version }}"
           {
             echo "## Install"
+            echo
+            echo "**Recommended:** use the [package repository for your distribution](https://github.com/Geovane2dd/Ajazzy#installing) (Fedora, Debian, Ubuntu, openSUSE, Arch) to get updates automatically."
             echo
             echo "Download the file for your system (\`x86_64\`/\`amd64\` or \`aarch64\`/\`arm64\`):"
             echo
