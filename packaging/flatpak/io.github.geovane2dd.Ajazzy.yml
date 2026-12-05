@@ -1,4 +1,4 @@
-app-id: io.github.ajazzy.Gui
+app-id: io.github.geovane2dd.Ajazzy
 runtime: org.gnome.Platform
 runtime-version: '49'
 sdk: org.gnome.Sdk

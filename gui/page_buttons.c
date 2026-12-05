@@ -593,10 +593,8 @@ static void draw_diagram(GtkDrawingArea *area, cairo_t *cr, int width, int heigh
     cairo_fill(cr);
 }
 
-/* Where each of the six buttons sits on each product photo, in pixels of the
- * photo itself (slot order: left, right, middle, back, forward, DPI). Read
- * off the pictures in gui/images/; the wheel is the middle button, the DPI button is the
- * small oval/slot below it where the model has one on top. */
+/* Where each of the six buttons sits on each picture, in pixels of the picture
+ * itself (slot order: left, right, middle, back, forward, DPI). */
 typedef struct {
     const char *stem;
     int w, h;
@@ -604,10 +602,7 @@ typedef struct {
 } PhotoLayout;
 
 static const PhotoLayout PHOTOS[] = {
-    {"aj179",    260, 500, {{80, 150}, {175, 150}, {130, 125}, {28, 270}, {28, 210}, {130, 187}}},
-    {"aj139pro", 260, 500, {{85, 150}, {170, 150}, {128, 125}, {30, 240}, {30, 195}, {128, 193}}},
-    {"aj159",    260, 500, {{85, 140}, {170, 140}, {123, 125}, {22, 272}, {22, 215}, {128, 230}}},
-    {"generic",  215, 352, {{75, 110}, {150, 110}, {113, 75},  {25, 190}, {25, 140}, {113, 152}}},
+    {"mouse", 260, 500, {{80, 150}, {180, 150}, {130, 122}, {30, 262}, {30, 195}, {130, 177}}},
 };
 
 static const PhotoLayout *photo_layout(const char *stem)
@@ -673,7 +668,7 @@ static char g_diagram_stem[16];
 
 static void rebuild_diagram(App *app)
 {
-    const char *stem = app->connected ? ajazz_lookup_image(app->dev.name) : "generic";
+    const char *stem = app->connected ? ajazz_lookup_image(app->dev.name) : "mouse";
     if (strcmp(stem, g_diagram_stem) == 0 && B.diagram)
         return;
     g_strlcpy(g_diagram_stem, stem, sizeof(g_diagram_stem));
@@ -774,8 +769,8 @@ GtkWidget *build_buttons_page(App *app)
     /* left: diagram */
     GtkWidget *dcb;
     GtkWidget *dcard = ui_card_new(NULL, NULL, &dcb);
-    g_strlcpy(g_diagram_stem, "generic", sizeof(g_diagram_stem));
-    B.diagram = build_diagram(app, "generic");
+    g_strlcpy(g_diagram_stem, "mouse", sizeof(g_diagram_stem));
+    B.diagram = build_diagram(app, "mouse");
     gtk_widget_set_halign(B.diagram, GTK_ALIGN_CENTER);
     gtk_widget_set_margin_top(B.diagram, 14);
     gtk_widget_set_margin_bottom(B.diagram, 6);

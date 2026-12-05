@@ -79,8 +79,8 @@ endif
 ifeq ($(HAVE_GUI),yes)
 	install -Dm755 $(GUI_BIN) $(DESTDIR)$(PREFIX)/bin/$(GUI_BIN)
 	install -Dm644 locale/pt_BR/LC_MESSAGES/$(GETTEXT_DOMAIN).mo $(DESTDIR)$(PREFIX)/share/locale/pt_BR/LC_MESSAGES/$(GETTEXT_DOMAIN).mo
-	install -Dm644 gui/icons/io.github.ajazzy.Gui.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/io.github.ajazzy.Gui.svg
-	install -Dm644 gui/io.github.ajazzy.Gui.desktop $(DESTDIR)$(PREFIX)/share/applications/io.github.ajazzy.Gui.desktop
+	install -Dm644 gui/icons/io.github.geovane2dd.Ajazzy.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/io.github.geovane2dd.Ajazzy.svg
+	install -Dm644 gui/io.github.geovane2dd.Ajazzy.desktop $(DESTDIR)$(PREFIX)/share/applications/io.github.geovane2dd.Ajazzy.desktop
 	install -d $(DESTDIR)$(PREFIX)/share/ajazzy/images
 	install -m644 gui/images/*.png $(DESTDIR)$(PREFIX)/share/ajazzy/images/
 endif
@@ -90,6 +90,6 @@ uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/$(GUI_BIN)
 	rm -f $(DESTDIR)/etc/udev/rules.d/71-ajazzy.rules
 	rm -f $(DESTDIR)$(PREFIX)/share/locale/pt_BR/LC_MESSAGES/$(GETTEXT_DOMAIN).mo
-	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/io.github.ajazzy.Gui.svg
-	rm -f $(DESTDIR)$(PREFIX)/share/applications/io.github.ajazzy.Gui.desktop
+	rm -f $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/io.github.geovane2dd.Ajazzy.svg
+	rm -f $(DESTDIR)$(PREFIX)/share/applications/io.github.geovane2dd.Ajazzy.desktop
 	rm -rf $(DESTDIR)$(PREFIX)/share/ajazzy

@@ -25,7 +25,7 @@
 
 #define AJAZZY_VERSION "0.2.0"
 #define AJAZZY_GITHUB_URL "https://github.com/Geovane2dd/Ajazzy"
-#define AJAZZ_APP_ID "io.github.ajazzy.Gui"
+#define AJAZZ_APP_ID "io.github.geovane2dd.Ajazzy"
 
 /* ---- cached device state shared across pages ---- */
 

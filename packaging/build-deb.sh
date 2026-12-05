@@ -29,8 +29,8 @@ install -m755 ajazzyctl "$ROOT/usr/bin/ajazzyctl"
 DEPENDS="libc6"
 if [ -f ajazzy-gui ]; then
     install -m755 ajazzy-gui "$ROOT/usr/bin/ajazzy-gui"
-    install -m644 gui/io.github.ajazzy.Gui.desktop "$ROOT/usr/share/applications/"
-    install -m644 gui/icons/io.github.ajazzy.Gui.svg "$ROOT/usr/share/icons/hicolor/scalable/apps/"
+    install -m644 gui/io.github.geovane2dd.Ajazzy.desktop "$ROOT/usr/share/applications/"
+    install -m644 gui/icons/io.github.geovane2dd.Ajazzy.svg "$ROOT/usr/share/icons/hicolor/scalable/apps/"
     install -m644 gui/images/*.png "$ROOT/usr/share/ajazzy/images/"
     DEPENDS="$DEPENDS, libgtk-4-1, libadwaita-1-0"
 fi

@@ -232,7 +232,7 @@ void refresh_home(App *app)
     gboolean on = app->connected;
     gtk_label_set_text(GTK_LABEL(H.name), on ? app->dev.name : _("No mouse connected"));
 
-    const char *stem = on ? ajazz_lookup_image(app->dev.name) : "generic";
+    const char *stem = on ? ajazz_lookup_image(app->dev.name) : "mouse";
     if (strcmp(stem, H.hero_stem) != 0) {
         g_strlcpy(H.hero_stem, stem, sizeof(H.hero_stem));
         GdkTexture *tex = ui_mouse_texture(stem, 64, 118);

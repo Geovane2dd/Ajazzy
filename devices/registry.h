@@ -19,9 +19,8 @@ const char *ajazz_lookup_name_by_devid(const char *dev_id);
  * (either an unrecognised dev_id, or a listed-but-untested model). */
 uint32_t ajazz_lookup_confirmed_caps(const char *dev_id);
 
-/* Picture to show for a model: "aj179", "aj139pro", "aj159" or "generic"
- * (file gui/images/mouse_<name>.png). `name` is the model name from the
- * device table. */
+/* Picture to show for a model (file gui/images/<name>.png). Currently every
+ * model shares "mouse". */
 const char *ajazz_lookup_image(const char *model_name);
 
 /* Bitmask of lighting modes (1 << AJAZZ_LIGHT_*) the model's firmware

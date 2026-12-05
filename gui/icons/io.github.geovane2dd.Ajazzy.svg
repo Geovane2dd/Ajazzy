@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f65d50"/>
+      <stop offset="1" stop-color="#b8261b"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#15181b"/>
+  <!-- lighter rim, so the tile doesn't vanish on dark backgrounds -->
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="25.25" fill="none" stroke="#454a52" stroke-width="1.5"/>
+
+  <!-- mouse body, generic top-down silhouette -->
+  <path d="M 64 31
+           C 83 31 95 41 95 59
+           C 95 68 93 74 95 83
+           C 98 103 84 113 64 113
+           C 44 113 30 103 33 83
+           C 35 74 33 68 33 59
+           C 33 41 45 31 64 31 Z"
+        fill="url(#body)"/>
+
+  <!-- button split and wheel -->
+  <path d="M 64 32 L 64 72 M 34 68 C 46 76 82 76 94 68" fill="none" stroke="#4a110b" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="58" y="40" width="12" height="23" rx="6" fill="#3a0f0a" stroke="#f98a7f" stroke-width="1.5"/>
+
+  <!-- angular accent notch, a nod to AJAZZ's sharp peaked logo mark -->
+  <path d="M 64 11 L 74 25 L 54 25 Z" fill="#f65d50" stroke="#f65d50" stroke-width="2" stroke-linejoin="round"/>
+</svg>

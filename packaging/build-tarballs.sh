@@ -26,8 +26,8 @@ if [ -f ajazzy-gui ]; then
     GUI_NAME="ajazzy-gui-$VERSION"
     mkdir -p "$GUI_STAGE/$GUI_NAME/icons" "$GUI_STAGE/$GUI_NAME/images" "$GUI_STAGE/$GUI_NAME/locale/pt_BR/LC_MESSAGES"
     install -m755 ajazzy-gui "$GUI_STAGE/$GUI_NAME/"
-    install -m644 gui/icons/io.github.ajazzy.Gui.svg "$GUI_STAGE/$GUI_NAME/icons/"
-    install -m644 gui/io.github.ajazzy.Gui.desktop "$GUI_STAGE/$GUI_NAME/"
+    install -m644 gui/icons/io.github.geovane2dd.Ajazzy.svg "$GUI_STAGE/$GUI_NAME/icons/"
+    install -m644 gui/io.github.geovane2dd.Ajazzy.desktop "$GUI_STAGE/$GUI_NAME/"
     install -m644 gui/images/*.png "$GUI_STAGE/$GUI_NAME/images/"
     [ -f locale/pt_BR/LC_MESSAGES/ajazzy.mo ] && install -m644 locale/pt_BR/LC_MESSAGES/ajazzy.mo \
         "$GUI_STAGE/$GUI_NAME/locale/pt_BR/LC_MESSAGES/"

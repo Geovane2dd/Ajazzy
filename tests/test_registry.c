@@ -21,10 +21,10 @@ int main(void)
     CHECK(ajazz_lookup_confirmed_caps("N625") & AJAZZ_CAP_MACRO);
     CHECK(ajazz_lookup_confirmed_caps("M620") == 0);
 
-    CHECK(strcmp(ajazz_lookup_image("AJ179 V2 MAX"), "aj179") == 0);
-    CHECK(strcmp(ajazz_lookup_image("AJ159"), "aj159") == 0);
-    CHECK(strcmp(ajazz_lookup_image("T500"), "generic") == 0);
-    CHECK(strcmp(ajazz_lookup_image(NULL), "generic") == 0);
+    CHECK(strcmp(ajazz_lookup_image("AJ179 V2 MAX"), "mouse") == 0);
+    CHECK(strcmp(ajazz_lookup_image("AJ159"), "mouse") == 0);
+    CHECK(strcmp(ajazz_lookup_image("T500"), "mouse") == 0);
+    CHECK(strcmp(ajazz_lookup_image(NULL), "mouse") == 0);
 
     if (failures) {
         printf("%d check(s) failed\n", failures);

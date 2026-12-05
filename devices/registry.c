@@ -93,12 +93,9 @@ uint32_t ajazz_lookup_confirmed_caps(const char *dev_id)
 
 const char *ajazz_lookup_image(const char *model_name)
 {
-    if (!model_name)
-        return "generic";
-    if (strstr(model_name, "139")) return "aj139pro";
-    if (strstr(model_name, "159")) return "aj159";
-    if (strstr(model_name, "179")) return "aj179";
-    return "generic";
+    /* one picture for every model, see gui/images/README.md */
+    (void)model_name;
+    return "mouse";
 }
 
 uint32_t ajazz_lookup_light_modes(const char *dev_id)

@@ -31,8 +31,8 @@ chmod +x "$WORK/linuxdeploy" "$WORK/linuxdeploy-plugin-gtk.sh"
 export APPIMAGE_EXTRACT_AND_RUN=1 DEPLOY_GTK_VERSION=4 PATH="$WORK:$PATH"
 "$WORK/linuxdeploy" --appdir "$APP" --plugin gtk \
     --executable "$APP/usr/bin/ajazzy-gui" \
-    --desktop-file gui/io.github.ajazzy.Gui.desktop \
-    --icon-file gui/icons/io.github.ajazzy.Gui.svg
+    --desktop-file gui/io.github.geovane2dd.Ajazzy.desktop \
+    --icon-file gui/icons/io.github.geovane2dd.Ajazzy.svg
 # libadwaita handles theming itself, and the app runs natively on Wayland
 sed -i '/GTK_THEME/d; /GDK_BACKEND/d' "$APP/apprun-hooks/linuxdeploy-plugin-gtk.sh"
 # the app plays no media; this module would need GStreamer from the host

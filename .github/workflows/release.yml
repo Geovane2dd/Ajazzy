@@ -163,7 +163,7 @@ jobs:
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: ajazzy-${{ needs.version.outputs.version }}-${{ matrix.arch }}.flatpak
-          manifest-path: packaging/flatpak/io.github.ajazzy.Gui.yml
+          manifest-path: packaging/flatpak/io.github.geovane2dd.Ajazzy.yml
           arch: ${{ matrix.arch }}
           upload-artifact: false
       - uses: actions/upload-artifact@v4

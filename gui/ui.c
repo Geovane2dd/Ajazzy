@@ -356,7 +356,7 @@ void ui_rgb_from_rgba(uint8_t out[3], const GdkRGBA *rgba)
 
 char *ui_find_mouse_image(const char *stem)
 {
-    char *file = g_strdup_printf("mouse_%s.png", stem);
+    char *file = g_strdup_printf("%s.png", stem);
     GPtrArray *dirs = g_ptr_array_new_with_free_func(g_free);
 
     g_ptr_array_add(dirs, g_build_filename(g_get_user_data_dir(), "ajazzy", "images", NULL));

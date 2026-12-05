@@ -24,7 +24,7 @@ static char *settings_file_path(void)
 
 static char *autostart_desktop_path(void)
 {
-    return g_build_filename(g_get_home_dir(), ".config", "autostart", "io.github.ajazzy.Gui.desktop", NULL);
+    return g_build_filename(g_get_home_dir(), ".config", "autostart", "io.github.geovane2dd.Ajazzy.desktop", NULL);
 }
 
 void settings_save(App *app)
@@ -87,7 +87,7 @@ static gboolean set_autostart(gboolean enabled)
     char *contents = g_strdup_printf(
         "[Desktop Entry]\nType=Application\nName=Ajazzy\n"
         "Comment=Configure AJAZZ gaming mice on Linux\n"
-        "Exec=%s\nIcon=io.github.ajazzy.Gui\nTerminal=false\n"
+        "Exec=%s\nIcon=io.github.geovane2dd.Ajazzy\nTerminal=false\n"
         "X-GNOME-Autostart-enabled=true\nNoDisplay=false\n", exec);
     ok = g_file_set_contents(path, contents, -1, NULL);
     g_free(contents);
@@ -124,6 +124,12 @@ void settings_load_and_apply(App *app)
     }
     if (app->settings_low_battery_threshold < 5 || app->settings_low_battery_threshold > 50)
         app->settings_low_battery_threshold = 20;
+
+    /* releases before the app ID changed left a launcher under the old name */
+    char *old = g_build_filename(g_get_home_dir(), ".config", "autostart", "io.github.ajazzy.Gui.desktop", NULL);
+    if (g_file_test(old, G_FILE_TEST_EXISTS) && set_autostart(TRUE))
+        g_unlink(old);
+    g_free(old);
 
     /* the autostart file itself is the source of truth */
     char *auto_path = autostart_desktop_path();

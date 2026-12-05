@@ -129,7 +129,7 @@ Shortcuts: `Ctrl+1…7` switch page, `F5` re-reads the mouse, `Ctrl+Q` quits. Cl
 
 Ajazzy is built not to be the thing that drains your mouse: presence is checked locally, battery is read rarely, nothing polls the mouse while it sleeps, and the effects that would keep its radio busy (the two software effects) are labelled as such. The **Battery saver** switch does the rest of the work for you.
 
-The pictures in `gui/images/` come from the official driver package (see `gui/images/README.md` for licensing and how to add a model).
+The mouse picture in `gui/images/` is an illustration made for this project (see `gui/images/README.md`). Ajazzy is an unofficial project, not affiliated with AJAZZ.
 
 Developer aids: `AJAZZY_SNAPSHOT_DIR=<dir> ajazzy-gui` renders every page to a PNG and quits; `AJAZZY_NO_DEVICE=1` pretends no mouse is attached so the empty states can be reviewed.
 
