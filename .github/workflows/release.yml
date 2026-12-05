@@ -217,3 +217,46 @@ jobs:
             dist/* \
             --title "Ajazzy ${{ needs.version.outputs.tag }}" \
             --notes-file RELEASE_NOTES.md
+
+  # Uploads the new sources to the openSUSE Build Service, which then rebuilds
+  # openSUSE, Debian, Ubuntu and Arch. Runs after the release, so the tag (and
+  # with it the version number) already exists. Skipped without the secrets.
+  obs:
+    needs: [version, release]
+    runs-on: ubuntu-24.04
+    env:
+      OBS_USERNAME: ${{ secrets.OBS_USERNAME }}
+      OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.OBS_PASSWORD != ''
+        with:
+          fetch-depth: 0
+
+      - name: Upload to the openSUSE Build Service
+        if: env.OBS_PASSWORD != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osc dpkg-dev
+          git fetch --tags --force
+          packaging/build-obs.sh "$RUNNER_TEMP/obs"
+
+          umask 077
+          cat > "$RUNNER_TEMP/oscrc" <<CONF
+          [general]
+          apiurl = https://api.opensuse.org
+
+          [https://api.opensuse.org]
+          user = $OBS_USERNAME
+          pass = $OBS_PASSWORD
+          credentials_mgr_class = osc.credentials.PlaintextConfigFileCredentialsManager
+          CONF
+          export OSC_CONFIG="$RUNNER_TEMP/oscrc"
+
+          cd "$RUNNER_TEMP"
+          osc checkout "home:$OBS_USERNAME/ajazzy" -o pkg
+          cd pkg
+          rm -f ajazzy_*.dsc ajazzy_*.tar.xz
+          cp "$RUNNER_TEMP"/obs/* .
+          osc addremove
+          osc commit -m "Release ${{ needs.version.outputs.tag }}"
