@@ -10,8 +10,8 @@ Source0:        %{name}_%{version}.tar.xz
 BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  which
-BuildRequires:  /usr/bin/msgfmt
-BuildRequires:  /usr/bin/xgettext
+# a package name: the OBS scheduler cannot resolve /usr/bin/xgettext
+BuildRequires:  gettext-tools
 BuildRequires:  hicolor-icon-theme
 BuildRequires:  pkgconfig(gtk4) >= 4.12
 BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
