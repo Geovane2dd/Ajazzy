@@ -4,7 +4,8 @@ Release:        1%{?dist}
 Summary:        Configure AJAZZ gaming mice on Linux
 License:        GPL-3.0-only
 Source0:        %{name}-%{version}.tar.gz
-BuildRequires:  gcc, gtk4-devel, libadwaita-devel, gettext
+BuildRequires:  gcc, make, which, pkgconf-pkg-config, gettext
+BuildRequires:  gtk4-devel, libadwaita-devel, systemd-rpm-macros
 Requires:       gtk4, libadwaita
 
 %description
