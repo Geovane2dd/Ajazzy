@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# Not "make install": that writes the udev rule under /etc and reloads udev.
+override_dh_auto_install:
+	install -Dm755 ajazzyctl debian/ajazzy/usr/bin/ajazzyctl
+	install -Dm755 ajazzy-gui debian/ajazzy/usr/bin/ajazzy-gui
+	install -Dm644 gui/io.github.geovane2dd.Ajazzy.desktop debian/ajazzy/usr/share/applications/io.github.geovane2dd.Ajazzy.desktop
+	install -Dm644 gui/icons/io.github.geovane2dd.Ajazzy.svg debian/ajazzy/usr/share/icons/hicolor/scalable/apps/io.github.geovane2dd.Ajazzy.svg
+	install -d debian/ajazzy/usr/share/ajazzy/images
+	install -m644 gui/images/*.png debian/ajazzy/usr/share/ajazzy/images/
+	install -Dm644 locale/pt_BR/LC_MESSAGES/ajazzy.mo debian/ajazzy/usr/share/locale/pt_BR/LC_MESSAGES/ajazzy.mo
+	install -Dm644 udev/71-ajazzy.rules debian/ajazzy/usr/lib/udev/rules.d/71-ajazzy.rules

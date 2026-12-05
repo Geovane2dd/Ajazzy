@@ -1,0 +1,16 @@
+Source: ajazzy
+Section: utils
+Priority: optional
+Maintainer: Geovane2dd <87013843+Geovane2dd@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), gettext, pkgconf, libgtk-4-dev (>= 4.12), libadwaita-1-dev (>= 1.5)
+Standards-Version: 4.6.2
+Homepage: https://github.com/Geovane2dd/Ajazzy
+Rules-Requires-Root: no
+
+Package: ajazzy
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Configure AJAZZ gaming mice on Linux
+ A reverse-engineered CLI (ajazzyctl) and GTK4 GUI (ajazzy-gui) for
+ setting DPI, report rate, RGB lighting, button remapping and macros
+ on AJAZZ mice. Unofficial, not affiliated with AJAZZ.

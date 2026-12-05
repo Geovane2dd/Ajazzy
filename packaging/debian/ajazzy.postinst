@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# apply the udev rule right away, also to a mouse that is already plugged in
+if [ "$1" = configure ] && command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules || true
+    udevadm trigger --subsystem-match=hidraw --action=change || true
+fi
+#DEBHELPER#
