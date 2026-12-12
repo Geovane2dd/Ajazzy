@@ -259,14 +259,25 @@ battery:
         ajazz_report_t probe, reply;
         int rc;
         /* a device nobody else can reach yet is queried directly; the live one under the lock */
-        rc = use_new ? ajazz_query(&r->nd, AJAZZ_QUERY_REPORT_RATE, &probe, 500)
-                     : ajazz_query_mt(app, AJAZZ_QUERY_REPORT_RATE, &probe, 500);
-        r->asleep = rc != 0;
-        if (!r->asleep) {
+        int is_feature = use_new ? r->nd.feature : app->dev.feature;
+        if (is_feature) {
+            /* Feature-protocol setting queries are cached, while DEVICE_INFO
+             * checks the dongle's live link flag and returns the battery too. */
             rc = use_new ? ajazz_query(&r->nd, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000)
                          : ajazz_query_mt(app, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000);
-            if (rc == 0)
+            r->asleep = rc != 0;
+            if (!r->asleep)
                 r->battery = reply.payload[AJAZZ_BATTERY_PAYLOAD_OFFSET];
+        } else {
+            rc = use_new ? ajazz_query(&r->nd, AJAZZ_QUERY_REPORT_RATE, &probe, 500)
+                         : ajazz_query_mt(app, AJAZZ_QUERY_REPORT_RATE, &probe, 500);
+            r->asleep = rc != 0;
+            if (!r->asleep) {
+                rc = use_new ? ajazz_query(&r->nd, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000)
+                             : ajazz_query_mt(app, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000);
+                if (rc == 0)
+                    r->battery = reply.payload[AJAZZ_BATTERY_PAYLOAD_OFFSET];
+            }
         }
     }
 }
