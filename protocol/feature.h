@@ -36,6 +36,9 @@ int ajazz_feature_translate(const ajazz_report_t *r, const ajazz_report_t *cache
 /* 1 if this hidraw report descriptor is the feature-0x0C settings interface. */
 int ajazz_feature_is_interface(const uint8_t *desc, int size);
 
+/* 1 if s is a non-empty ASCII alphanumeric string (safe for cache filenames). */
+int ajazz_feature_valid_key(const char *s);
+
 int ajazz_feature_send(int fd, const char *key, const ajazz_report_t *r);
 int ajazz_feature_query(int fd, const char *key, uint8_t query_id, ajazz_report_t *reply);
 

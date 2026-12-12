@@ -31,6 +31,21 @@ int main(void)
     assert(ajazz_feature_translate(&keys, &cached, f, 8, &seq) == 1);
     assert(f[0][2] == 0x04 && f[0][7] == 3 && f[0][8] == 0x60);
 
+    /* buttons reset sends all slots even when the cache already holds defaults */
+    ajazz_build_reset_keys(&keys);
+    assert(ajazz_feature_translate(&keys, &cached, f, 8, &seq) == AJAZZ_KEY_SLOTS);
+    assert(f[0][2] == 0x04 && f[0][7] == 0 && f[5][7] == 5);
+
+    /* dev_id / cache key validation: alphanumeric only */
+    assert(ajazz_feature_valid_key("M620"));
+    assert(ajazz_feature_valid_key("248a5b2f"));
+    assert(!ajazz_feature_valid_key(""));
+    assert(!ajazz_feature_valid_key(NULL));
+    assert(!ajazz_feature_valid_key("../x"));
+    assert(!ajazz_feature_valid_key("M6/0"));
+    assert(!ajazz_feature_valid_key("M6 0"));
+    assert(!ajazz_feature_valid_key("M6-0"));
+
     /* sensor perf would collide with the report-rate command: refused */
     ajazz_sensor_t s = { .lift_off = 2 };
     ajazz_build_set_sensor_perf(&r, &s);

@@ -95,10 +95,13 @@ int ajazz_feature_translate(const ajazz_report_t *r, const ajazz_report_t *cache
         }
         return n;
 
-    case AJAZZ_FAM_KEY_TABLE:
+    case AJAZZ_FAM_KEY_TABLE: {
+        ajazz_report_t def;
+        ajazz_build_reset_keys(&def);
+        int send_all = !cached || memcmp(p, def.payload, AJAZZ_KEY_SLOTS * 3) == 0;
         for (int slot = 0; slot < AJAZZ_KEY_SLOTS && n < max; slot++) {
             const uint8_t *code = &p[slot * 3];
-            if (cached && memcmp(code, &cached->payload[slot * 3], 3) == 0)
+            if (!send_all && memcmp(code, &cached->payload[slot * 3], 3) == 0)
                 continue;
             frame(out[n], CMD_KEY, 4, seq);
             out[n][7] = (uint8_t)slot;
@@ -106,6 +109,7 @@ int ajazz_feature_translate(const ajazz_report_t *r, const ajazz_report_t *cache
             n++;
         }
         return n;
+    }
 
     case AJAZZ_FAM_FACTORY_RESET:
         frame(out[n], CMD_RESET, 1, seq);
@@ -167,26 +171,43 @@ static void cache_defaults(ajazz_report_t c[CACHE_SLOTS])
         as_reply(&c[q - 0x10], (uint8_t)q);
 }
 
-static void cache_path(char *out, size_t len, const char *key)
+int ajazz_feature_valid_key(const char *s)
 {
+    if (!s || !*s)
+        return 0;
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+            return 0;
+    }
+    return 1;
+}
+
+static int cache_path(char *out, size_t len, const char *key)
+{
+    if (!ajazz_feature_valid_key(key))
+        return -1;
     const char *state = getenv("XDG_STATE_HOME");
     const char *home = getenv("HOME");
+    int n;
     if (state && *state)
-        snprintf(out, len, "%s/ajazzy/%s.bin", state, key);
+        n = snprintf(out, len, "%s/ajazzy/%s.bin", state, key);
     else
-        snprintf(out, len, "%s/.local/state/ajazzy/%s.bin", home ? home : ".", key);
+        n = snprintf(out, len, "%s/.local/state/ajazzy/%s.bin", home ? home : ".", key);
+    return (n > 0 && (size_t)n < len) ? 0 : -1;
 }
 
 static void cache_load(const char *key, ajazz_report_t c[CACHE_SLOTS])
 {
     char path[512];
-    cache_path(path, sizeof(path), key);
-    FILE *f = fopen(path, "rb");
-    if (f) {
-        size_t n = fread(c, sizeof(ajazz_report_t), CACHE_SLOTS, f);
-        fclose(f);
-        if (n == CACHE_SLOTS)
-            return;
+    if (cache_path(path, sizeof(path), key) == 0) {
+        FILE *f = fopen(path, "rb");
+        if (f) {
+            size_t n = fread(c, sizeof(ajazz_report_t), CACHE_SLOTS, f);
+            fclose(f);
+            if (n == CACHE_SLOTS)
+                return;
+        }
     }
     cache_defaults(c);
 }
@@ -194,7 +215,8 @@ static void cache_load(const char *key, ajazz_report_t c[CACHE_SLOTS])
 static void cache_save(const char *key, const ajazz_report_t c[CACHE_SLOTS])
 {
     char path[512], tmp[520];
-    cache_path(path, sizeof(path), key);
+    if (cache_path(path, sizeof(path), key) != 0)
+        return;
     char *slash = strrchr(path, '/');
     *slash = '\0';
     char *parent = strrchr(path, '/');
@@ -227,34 +249,6 @@ static int query_for_family(uint8_t family)
     }
 }
 
-int ajazz_feature_send(int fd, const char *key, const ajazz_report_t *r)
-{
-    ajazz_report_t cache[CACHE_SLOTS];
-    cache_load(key, cache);
-
-    int q = query_for_family(r->family);
-    uint8_t frames[AJAZZ_KEY_SLOTS + 1][AJAZZ_FEATURE_LEN];
-    int n = ajazz_feature_translate(r, q >= 0 ? &cache[q - 0x10] : NULL, frames,
-        (int)(sizeof(frames) / sizeof(frames[0])), &g_seq);
-    if (n < 0)
-        return -1;
-
-    for (int i = 0; i < n; i++) {
-        if (set_feature(fd, frames[i]) != 0)
-            return -1;
-        sleep_ms(20); /* the official driver paces frames; there's no ack to wait on */
-    }
-
-    if (r->family == AJAZZ_FAM_FACTORY_RESET) {
-        cache_defaults(cache);
-    } else if (q >= 0) {
-        cache[q - 0x10] = *r;
-        as_reply(&cache[q - 0x10], (uint8_t)q);
-    }
-    cache_save(key, cache);
-    return 0;
-}
-
 /* Identify: SET then GET_FEATURE; a reply is valid once byte 8 is non-zero. */
 static int identify(int fd, uint8_t out[AJAZZ_FEATURE_LEN])
 {
@@ -274,6 +268,40 @@ static int identify(int fd, uint8_t out[AJAZZ_FEATURE_LEN])
         sleep_ms(100);
     }
     return -1;
+}
+
+int ajazz_feature_send(int fd, const char *key, const ajazz_report_t *r)
+{
+    ajazz_report_t cache[CACHE_SLOTS];
+    cache_load(key, cache);
+
+    int q = query_for_family(r->family);
+    uint8_t frames[AJAZZ_KEY_SLOTS + 1][AJAZZ_FEATURE_LEN];
+    int n = ajazz_feature_translate(r, q >= 0 ? &cache[q - 0x10] : NULL, frames,
+        (int)(sizeof(frames) / sizeof(frames[0])), &g_seq);
+    if (n < 0)
+        return -1;
+
+    uint8_t id[AJAZZ_FEATURE_LEN];
+    if (identify(fd, id) != 0 || id[21] == 0) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+
+    for (int i = 0; i < n; i++) {
+        if (set_feature(fd, frames[i]) != 0)
+            return -1;
+        sleep_ms(20); /* the official driver paces frames; there's no ack to wait on */
+    }
+
+    if (r->family == AJAZZ_FAM_FACTORY_RESET) {
+        cache_defaults(cache);
+    } else if (q >= 0) {
+        cache[q - 0x10] = *r;
+        as_reply(&cache[q - 0x10], (uint8_t)q);
+    }
+    cache_save(key, cache);
+    return 0;
 }
 
 int ajazz_feature_query(int fd, const char *key, uint8_t query_id, ajazz_report_t *reply)

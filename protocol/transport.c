@@ -164,6 +164,22 @@ int ajazz_best_path(char *path_out, size_t len, int *charging_out)
     return 1;
 }
 
+static void update_dev_id(ajazz_dev_t *dev, const uint8_t raw[4])
+{
+    char id[5];
+    memcpy(id, raw, 4);
+    id[4] = '\0';
+    if (!ajazz_feature_valid_key(id))
+        return;
+    memcpy(dev->dev_id, id, 5);
+
+    const char *precise = ajazz_lookup_name_by_devid(dev->dev_id);
+    if (precise)
+        snprintf(dev->name, sizeof(dev->name), "%s", precise);
+
+    dev->confirmed = ajazz_lookup_confirmed_caps(dev->dev_id);
+}
+
 int ajazz_open(ajazz_dev_t *dev)
 {
     ajazz_candidate_t candidates[8];
@@ -196,16 +212,8 @@ int ajazz_open(ajazz_dev_t *dev)
              * find out which features (if any) are confirmed to work
              * on it. */
             ajazz_report_t reply;
-            if (ajazz_query(dev, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000) == 0) {
-                memcpy(dev->dev_id, reply.payload, 4);
-                dev->dev_id[4] = '\0';
-
-                const char *precise = ajazz_lookup_name_by_devid(dev->dev_id);
-                if (precise)
-                    snprintf(dev->name, sizeof(dev->name), "%s", precise);
-
-                dev->confirmed = ajazz_lookup_confirmed_caps(dev->dev_id);
-            }
+            if (ajazz_query(dev, AJAZZ_QUERY_DEVICE_INFO, &reply, 1000) == 0)
+                update_dev_id(dev, reply.payload);
 
             return 0;
         }
@@ -291,16 +299,32 @@ void ajazz_close(ajazz_dev_t *dev)
 static const char *feature_key(const ajazz_dev_t *dev)
 {
     static char key[16];
-    if (dev->dev_id[0])
+    if (ajazz_feature_valid_key(dev->dev_id))
         return dev->dev_id;
-    snprintf(key, sizeof(key), "%04x-%04x", dev->vid, dev->pid);
+    snprintf(key, sizeof(key), "%04x%04x", dev->vid, dev->pid);
     return key;
+}
+
+/* If the mouse was asleep at ajazz_open(), dev_id is still empty; resolve it
+ * on the first wake before touching the settings cache so the key stays stable. */
+static int ensure_feature_dev_id(ajazz_dev_t *dev)
+{
+    if (dev->dev_id[0])
+        return 0;
+    ajazz_report_t id_reply;
+    if (ajazz_feature_query(dev->fd, feature_key(dev), AJAZZ_QUERY_DEVICE_INFO, &id_reply) != 0)
+        return -1;
+    update_dev_id(dev, id_reply.payload);
+    return 0;
 }
 
 int ajazz_send(ajazz_dev_t *dev, const ajazz_report_t *r)
 {
-    if (dev->feature)
+    if (dev->feature) {
+        if (ensure_feature_dev_id(dev) != 0)
+            return -1;
         return ajazz_feature_send(dev->fd, feature_key(dev), r);
+    }
     ssize_t n;
     do {
         n = write(dev->fd, r, AJAZZ_REPORT_LEN);
@@ -364,8 +388,17 @@ static int recv_until(ajazz_dev_t *dev, ajazz_report_t *reply, uint8_t want_fami
 
 int ajazz_query(ajazz_dev_t *dev, uint8_t query_id, ajazz_report_t *reply, int timeout_ms)
 {
-    if (dev->feature)
+    if (dev->feature) {
+        if (query_id == AJAZZ_QUERY_DEVICE_INFO || query_id == AJAZZ_QUERY_BATTERY) {
+            int rc = ajazz_feature_query(dev->fd, feature_key(dev), query_id, reply);
+            if (rc == 0 && !dev->dev_id[0])
+                update_dev_id(dev, reply->payload);
+            return rc;
+        }
+        if (ensure_feature_dev_id(dev) != 0)
+            return -1;
         return ajazz_feature_query(dev->fd, feature_key(dev), query_id, reply);
+    }
     ajazz_report_t req;
     ajazz_build_query(&req, query_id);
 
